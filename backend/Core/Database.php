@@ -25,9 +25,10 @@ class Database
     {
         if ($s !== null) $s = $this->configuracion[$s] ?? $s;
         $servidor = $s ?? $this->configuracion['SERVIDOR'];
+        $puerto = $this->configuracion['PUERTO'] ?? '1521';
         $esquema = $this->configuracion['ESQUEMA'] ?? 'ESIACOM';
 
-        $cadena = "oci:dbname=//$servidor:1521/$esquema;charset=UTF8";
+        $cadena = "oci:dbname=//$servidor:$puerto/$esquema;charset=UTF8";
         $usuario = $u ?? $this->configuracion['USUARIO'];
         $password = $p ?? $this->configuracion['PASSWORD'];
         try {
