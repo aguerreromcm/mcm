@@ -1,0 +1,18 @@
+{
+    "require": {
+        "aws/aws-sdk-php": "3.409.0"
+    },
+    "config": {
+        "platform": {
+            "php": "8.5.12"
+        }
+    },
+    "scripts": {
+        "pre-autoload-dump": "Aws\\Script\\Composer\\Composer::removeUnusedServices"
+    },
+    "extra": {
+        "aws/aws-sdk-php": [
+            "S3"
+        ]
+    }
+}

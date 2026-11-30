@@ -6,6 +6,8 @@ defined("APPPATH") or die("Access denied");
 
 use Core\Database;
 use Core\Model;
+use App\services\FotoNoDisponibleException;
+use App\services\FotosPagoService;
 
 class Pagos extends Model
 {
@@ -1565,6 +1567,13 @@ sql;
         }
     }
 
+    /** Branch rule shared by the Pagos App list and its photos. */
+    private static function veTodasLasSucursales()
+    {
+        // Se añade excepcion temporal para el usuario FLHR que apoya con las pruebas
+        return $_SESSION['perfil'] == 'ADMIN' || $_SESSION['usuario'] == 'FLHR';
+    }
+
     public static function GetPagosApp()
     {
         $qry = <<<SQL
@@ -1614,8 +1623,7 @@ sql;
             ORDER BY TO_DATE(FECHA, 'DD-MM-YYYY')
         SQL;
 
-        // Se añade excepcion temporal para el usuario FLHR que apoya con las pruebas
-        if ($_SESSION['perfil'] != 'ADMIN' && $_SESSION['usuario'] != 'FLHR') {
+        if (!self::veTodasLasSucursales()) {
             $qry = str_replace('FILTRO_SUCURSAL', 'WHERE COD_SUC IN (SELECT CDGCO FROM PCO WHERE CDGPE = :usuario)', $qry);
             $params = [
                 'usuario' => $_SESSION['usuario'] ?? null,
@@ -1787,23 +1795,43 @@ sql;
     }
 
     /**
-     * Obtiene el comprobante (imagen) de un pago capturado en campo desde PAGOSDIA.
-     * Columna usada: FOTO (o la indicada en config). Solo se devuelven registros con FOTO no NULL.
-     * Si no hay registro o falla la consulta, devuelve [] sin lanzar excepción SQL (mensaje controlado en controlador).
-     * FOTO puede ser BLOB (bytes de la imagen) o VARCHAR2 (ruta al archivo).
+     * Finds the photo of a payment captured in the field.
+     *
+     * Each column is read with its own query, so the lookup works while PAGOSDIA has
+     * only FOTO, both columns, or only FOTO_RUTA. FOTO_RUTA (S3 key) takes precedence
+     * once S3 is enabled on this server; until then, FOTO is used when it has a value.
+     * Once FOTO is dropped, the second lookup can be removed.
+     *
+     * @return array FOTO_RUTA or COMPROBANTE (FOTO content); empty when there is no photo
+     *               or the user cannot see the branch of the payment
+     * @throws FotoNoDisponibleException when the database fails
      */
     public static function GetComprobantePagoApp($datos)
     {
-        $columna = self::getColumnaComprobantePagosDia();
+        $db = new Database();
 
-        $qry = "SELECT {$columna} AS COMPROBANTE
+        $ruta = self::buscaComprobantePagoApp($db, 'FOTO_RUTA', $datos);
+        if ($ruta !== null && FotosPagoService::habilitado()) return ['FOTO_RUTA' => $ruta];
+
+        $foto = self::buscaComprobantePagoApp($db, self::getColumnaComprobantePagosDia(), $datos);
+        if ($foto !== null) return ['COMPROBANTE' => $foto];
+
+        return $ruta !== null ? ['FOTO_RUTA' => $ruta] : [];
+    }
+
+    /** Value of a photo column, or null when it has no value or the column does not exist. */
+    private static function buscaComprobantePagoApp($db, $columna, $datos)
+    {
+        $qry = <<<SQL
+            SELECT {$columna} AS COMPROBANTE
             FROM PAGOSDIA
             WHERE CDGNS = :cdgns
               AND CICLO = :ciclo
               AND SECUENCIA = :secuencia
               AND TRUNC(FECHA) = TO_DATE(:fecha, 'DD-MM-YYYY')
               AND CDGEM = 'EMPFIN'
-              AND {$columna} IS NOT NULL";
+              AND {$columna} IS NOT NULL
+        SQL;
 
         $params = [
             'cdgns' => $datos['cdgns'] ?? null,
@@ -1812,20 +1840,37 @@ sql;
             'fecha' => $datos['fecha'] ?? null,
         ];
 
-        try {
-            $db = new Database();
-            if (!$db->db_activa) {
-                return [];
-            }
-            $stmt = $db->db_activa->prepare($qry);
-            if (!$stmt || !$stmt->execute($params)) {
-                return [];
-            }
-            $row = $stmt->fetch(\PDO::FETCH_ASSOC);
-            return $row ?: [];
-        } catch (\Throwable $e) {
-            return [];
+        if (!self::veTodasLasSucursales()) {
+            $qry .= <<<SQL
+
+              AND EXISTS (
+                SELECT 1
+                FROM PRN
+                WHERE PRN.CDGNS = PAGOSDIA.CDGNS
+                  AND PRN.CICLO = PAGOSDIA.CICLO
+                  AND PRN.CDGCO IN (SELECT CDGCO FROM PCO WHERE CDGPE = :usuario)
+              )
+            SQL;
+            $params['usuario'] = $_SESSION['usuario'] ?? null;
         }
+
+        try {
+            $stmt = $db->db_activa->prepare($qry);
+            $stmt->execute($params);
+            $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+            return $row['COMPROBANTE'] ?? null;
+        } catch (\Throwable $e) {
+            if (self::esColumnaInexistente($e, $columna)) return null;
+            throw new FotoNoDisponibleException("Foto: error al consultar {$columna}: " . $e->getMessage(), 0, $e);
+        }
+    }
+
+    /** ORA-00904 on the photo column itself; on any other column it is a real failure. */
+    private static function esColumnaInexistente(\Throwable $e, $columna)
+    {
+        return $e instanceof \PDOException
+            && strpos($e->getMessage(), 'ORA-00904') !== false
+            && strpos($e->getMessage(), "\"{$columna}\"") !== false;
     }
 
     public static function GetPagosAppEjecutivo($datos)

@@ -10,6 +10,8 @@ use Core\Controller;
 use App\models\Pagos as PagosDao;
 use App\models\CallCenter as CallCenterDao;
 use App\services\CatalogoTiposOperacionService;
+use App\services\FotoNoDisponibleException;
+use App\services\FotosPagoService;
 
 class Pagos extends Controller
 {
@@ -571,6 +573,7 @@ html;
                 {$this->configuraTabla}
                 {$this->mensajes}
                 {$this->consultaServidor}
+                {$this->verComprobantePago}
                 {$this->confirmarMovimiento}
 
                 function enviar_add_horario() {
@@ -776,24 +779,7 @@ html;
                             showWarning("La fecha seleccionada cae en fin de semana. Por favor, seleccione un día hábil.")
                     })
 
-                    $(document).on("click", ".btn-ver-comprobante-pago", function() {
-                        const cdgns = $(this).data("cdgns"), ciclo = $(this).data("ciclo"), secuencia = $(this).data("secuencia"), fecha = $(this).data("fecha");
-                        const url = "/Pagos/VerComprobantePagoApp?cdgns=" + encodeURIComponent(cdgns) + "&ciclo=" + encodeURIComponent(ciclo) + "&secuencia=" + encodeURIComponent(secuencia) + "&fecha=" + encodeURIComponent(fecha) + "&t=" + Date.now();
-                        $("#loadingComprobantePago").show();
-                        $("#comprobantePagoImg").attr("src", "").hide();
-                        $("#comprobantePagoError").hide();
-                        $("#comprobantePagoImg").attr("src", url);
-                        $("#modalComprobantePago").modal("show");
-                    });
-                    $("#comprobantePagoImg").on("load", function() {
-                        $("#loadingComprobantePago").hide();
-                        $("#comprobantePagoError").hide();
-                        $(this).show();
-                    }).on("error", function() {
-                        $("#loadingComprobantePago").hide();
-                        $(this).hide();
-                        $("#comprobantePagoError").show();
-                    });
+                    configuraComprobantePago()
                 })
             </script>
         HTML;
@@ -2787,10 +2773,10 @@ html;
     }
 
     /**
-     * Muestra el comprobante (imagen) del pago capturado en campo por el ejecutivo.
-     * Parámetros GET: cdgns, ciclo, secuencia, fecha (formato DD-MM-YYYY).
-     * FOTO en PAGOSDIA puede ser BLOB (imagen) o ruta (VARCHAR2); se devuelve con header correcto.
-     * Si no hay registro o FOTO es NULL, mensaje controlado (no error SQL).
+     * Returns the photo of a payment captured in the field, from S3 (FOTO_RUTA) or from
+     * the database (FOTO: BLOB or file path).
+     * GET parameters: cdgns, ciclo, secuencia, fecha (DD-MM-YYYY). The S3 key is never one of them.
+     * 404: the payment has no photo. 503: the photo exists or may exist, but could not be read.
      */
     public function VerComprobantePagoApp()
     {
@@ -2798,11 +2784,22 @@ html;
             ob_end_clean();
         }
 
-        $archivo = PagosDao::GetComprobantePagoApp($_GET);
+        // Releases the session lock: a slow S3 read must not block the user's other requests
+        session_write_close();
 
-        if (empty($archivo) || !array_key_exists('COMPROBANTE', $archivo)) {
+        try {
+            $archivo = PagosDao::GetComprobantePagoApp($_GET);
+
+            if (isset($archivo['FOTO_RUTA'])) {
+                $this->enviaComprobante(FotosPagoService::leer($archivo['FOTO_RUTA']));
+            }
+        } catch (FotoNoDisponibleException $e) {
+            error_log($e->getMessage());
+            $this->mensajeComprobante(503, 'No se pudo cargar la foto. Intente de nuevo.');
+        }
+
+        if (!isset($archivo['COMPROBANTE'])) {
             $this->mensajeComprobanteNoEncontrado();
-            return;
         }
 
         $foto = $archivo['COMPROBANTE'];
@@ -2828,7 +2825,8 @@ html;
             $mime = $this->mimeDesdeExtension($pathReal);
             header('Content-Type: ' . $mime);
             header('Content-Disposition: inline; filename="' . basename($pathReal) . '"');
-            header('Cache-Control: private, max-age=3600');
+            header('Cache-Control: private, no-store');
+            header('X-Content-Type-Options: nosniff');
             header('Content-Length: ' . filesize($pathReal));
             readfile($pathReal);
             exit;
@@ -2840,20 +2838,32 @@ html;
             return;
         }
 
-        $mime = $this->mimeDesdeContenido($contenido);
+        $this->enviaComprobante($contenido);
+    }
+
+    private function enviaComprobante($contenido)
+    {
+        $mime = FotosPagoService::tipoImagen($contenido) ?? 'image/jpeg';
         header('Content-Type: ' . $mime);
         header('Content-Length: ' . strlen($contenido));
         header('Content-Disposition: inline; filename="comprobante.jpg"');
-        header('Cache-Control: private, max-age=3600');
+        header('Cache-Control: private, no-store');
+        header('X-Content-Type-Options: nosniff');
         echo $contenido;
         exit;
     }
 
     private function mensajeComprobanteNoEncontrado()
     {
-        header('HTTP/1.0 404 Not Found');
+        $this->mensajeComprobante(404, 'Este pago no tiene foto.');
+    }
+
+    private function mensajeComprobante($codigo, $mensaje)
+    {
+        http_response_code($codigo);
         header('Content-Type: text/plain; charset=UTF-8');
-        echo 'No se encontró el comprobante para este pago.';
+        header('Cache-Control: private, no-store');
+        echo $mensaje;
         exit;
     }
 
@@ -2910,20 +2920,4 @@ html;
         return $map[$ext] ?? 'application/octet-stream';
     }
 
-    private function mimeDesdeContenido($contenido)
-    {
-        if (strlen($contenido) >= 4 && substr($contenido, 0, 4) === "\x89PNG") {
-            return 'image/png';
-        }
-        if (strlen($contenido) >= 2 && substr($contenido, 0, 2) === "\xFF\xD8") {
-            return 'image/jpeg';
-        }
-        if (strlen($contenido) >= 6 && (substr($contenido, 0, 6) === 'GIF87a' || substr($contenido, 0, 6) === 'GIF89a')) {
-            return 'image/gif';
-        }
-        if (strlen($contenido) >= 12 && substr($contenido, 0, 4) === 'RIFF' && substr($contenido, 8, 4) === 'WEBP') {
-            return 'image/webp';
-        }
-        return 'image/jpeg';
-    }
 }

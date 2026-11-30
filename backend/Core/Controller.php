@@ -47,6 +47,75 @@ class Controller
             })
         }
     JAVASCRIPT;
+    // Shows a payment photo in the modal of view_pagos_app_detalle(_imprimir)
+    public $verComprobantePago = <<<JAVASCRIPT
+        let _comprobantePagoPeticion = null
+        let _comprobantePagoUrl = null
+
+        const muestraComprobantePago = (elemento, mensaje = "") => {
+            $("#loadingComprobantePago, #comprobantePagoImg, #comprobantePagoError").hide()
+            if (mensaje) $("#comprobantePagoError").text(mensaje)
+            $(elemento).show()
+        }
+
+        const limpiaComprobantePago = () => {
+            if (_comprobantePagoPeticion) _comprobantePagoPeticion.abort()
+            if (_comprobantePagoUrl) URL.revokeObjectURL(_comprobantePagoUrl)
+            _comprobantePagoPeticion = null
+            _comprobantePagoUrl = null
+            $("#comprobantePagoImg").removeAttr("src")
+        }
+
+        const verComprobantePago = async (datos) => {
+            const errorCarga = "No se pudo cargar la foto. Intente de nuevo."
+            limpiaComprobantePago()
+
+            // Only the last photo opened may update the modal
+            const peticion = new AbortController()
+            _comprobantePagoPeticion = peticion
+            const vigente = () => _comprobantePagoPeticion === peticion
+
+            muestraComprobantePago("#loadingComprobantePago")
+            $("#modalComprobantePago").modal("show")
+
+            try {
+                const respuesta = await fetch("/Pagos/VerComprobantePagoApp?" + new URLSearchParams(datos), { cache: "no-store", signal: peticion.signal })
+                const tipo = respuesta.headers.get("Content-Type") || ""
+
+                if (respuesta.ok && tipo.startsWith("image/")) {
+                    const foto = await respuesta.blob()
+                    if (!vigente()) return
+                    _comprobantePagoUrl = URL.createObjectURL(foto)
+                    $("#comprobantePagoImg").attr("src", _comprobantePagoUrl)
+                    return
+                }
+
+                // Without a session the server redirects to the login page
+                let mensaje = respuesta.redirected ? "Su sesión terminó. Inicie sesión de nuevo." : errorCarga
+                if (!respuesta.ok && tipo.startsWith("text/plain")) mensaje = await respuesta.text()
+                if (vigente()) muestraComprobantePago("#comprobantePagoError", mensaje)
+            } catch (e) {
+                if (vigente()) muestraComprobantePago("#comprobantePagoError", errorCarga)
+            }
+        }
+
+        const configuraComprobantePago = () => {
+            $(document).on("click", ".btn-ver-comprobante-pago", function () {
+                // attr() keeps leading zeros, data() may convert the value to a number
+                const boton = $(this)
+                verComprobantePago({
+                    cdgns: boton.attr("data-cdgns"),
+                    ciclo: boton.attr("data-ciclo"),
+                    secuencia: boton.attr("data-secuencia"),
+                    fecha: boton.attr("data-fecha")
+                })
+            })
+            $("#modalComprobantePago").on("hidden.bs.modal", limpiaComprobantePago)
+            $("#comprobantePagoImg")
+                .on("load", () => { if (_comprobantePagoUrl) muestraComprobantePago("#comprobantePagoImg") })
+                .on("error", () => { if (_comprobantePagoUrl) muestraComprobantePago("#comprobantePagoError", "No se pudo cargar la foto. Intente de nuevo.") })
+        }
+    JAVASCRIPT;
     public $consultaServidor = <<<JAVASCRIPT
         let _consultaServidorActivas = 0
         const consultaServidor = (url, datos, fncOK, metodo = "POST", tipo = "JSON", tipoContenido = null, procesar = null) => {

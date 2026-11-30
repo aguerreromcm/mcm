@@ -649,6 +649,7 @@ html;
                 {$this->configuraTabla}
                 {$this->mensajes}
                 {$this->consultaServidor}
+                {$this->verComprobantePago}
                 {$this->confirmarMovimiento}
 
                 function enviar_add_horario() {
@@ -854,24 +855,7 @@ html;
                             showWarning("La fecha seleccionada cae en fin de semana. Por favor, seleccione un día hábil.")
                     })
 
-                    $(document).on("click", ".btn-ver-comprobante-pago", function() {
-                        const cdgns = $(this).data("cdgns"), ciclo = $(this).data("ciclo"), secuencia = $(this).data("secuencia"), fecha = $(this).data("fecha");
-                        const url = "/Pagos/VerComprobantePagoApp?cdgns=" + encodeURIComponent(cdgns) + "&ciclo=" + encodeURIComponent(ciclo) + "&secuencia=" + encodeURIComponent(secuencia) + "&fecha=" + encodeURIComponent(fecha) + "&t=" + Date.now();
-                        $("#loadingComprobantePago").show();
-                        $("#comprobantePagoImg").attr("src", "").hide();
-                        $("#comprobantePagoError").hide();
-                        $("#comprobantePagoImg").attr("src", url);
-                        $("#modalComprobantePago").modal("show");
-                    });
-                    $("#comprobantePagoImg").on("load", function() {
-                        $("#loadingComprobantePago").hide();
-                        $("#comprobantePagoError").hide();
-                        $(this).show();
-                    }).on("error", function() {
-                        $("#loadingComprobantePago").hide();
-                        $(this).hide();
-                        $("#comprobantePagoError").show();
-                    });
+                    configuraComprobantePago()
                 })
             </script>
         HTML;
