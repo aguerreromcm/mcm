@@ -52,7 +52,7 @@ class AplicacionPagosRepository
                     AND NS.CODIGO = PGD.CDGNS
             WHERE
                 PGD.ESTATUS = 'A'
-                AND PGD.TIPO IN ('P', 'X')
+                AND PGD.TIPO IN ('P', 'X', 'Q')
                 AND PGD.MONTO != 0
                 AND TRUNC(PGD.FECHA) = TO_DATE(:fecha, 'YYYY-MM-DD')
                 AND PGD.ID_IMPORTACION IS NULL

@@ -645,7 +645,8 @@
             X: "Pago electrónico",
             G: "Garantía",
             D: "Descuento",
-            R: "Refinanciamiento"
+            R: "Refinanciamiento",
+            Q: "Pago PSC"
         }
 
         const CATEGORIAS = [

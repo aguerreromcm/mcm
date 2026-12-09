@@ -231,12 +231,14 @@ class CierreDiaRepository
                 SUM(CASE WHEN PGD.ID_IMPORTACION IS NULL THEN 0 ELSE 1 END) AS APLICADOS,
                 NVL(SUM(CASE WHEN PGD.ID_IMPORTACION IS NULL THEN 0 ELSE PGD.MONTO END), 0) AS MONTO_APLICADO
             FROM PAGOSDIA PGD
+                LEFT JOIN CAT_TIPO_OPERACION CTO ON PGD.TIPO = CTO.CODIGO
             WHERE PGD.CDGEM = 'EMPFIN'
               AND PGD.ESTATUS = 'A'
-              AND PGD.TIPO IN ('P', 'X', 'G', 'D', 'R')
+              AND PGD.TIPO IN ('P', 'X', 'Q', 'G', 'D', 'R')
               AND PGD.MONTO != 0
               AND PGD.FECHA >= TO_DATE(:f1, 'YYYY-MM-DD')
               AND PGD.FECHA < TO_DATE(:f2, 'YYYY-MM-DD') + 1
+              AND CTO.AFECTA_CIERRE = 1
             GROUP BY CASE WHEN PGD.TIPO IN ('P', 'X') THEN 'pagos' WHEN PGD.TIPO = 'G' THEN 'garantias' ELSE 'ajustes' END
         SQL;
 
