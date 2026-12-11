@@ -838,9 +838,17 @@ sql;
             $in_1 = 'SPR.CDGCO IN(' . $string_from_array . ') AND';
         }
 
+        // +Ágil: priorizar solicitudes marcadas en SN.ES_SOLICITUD_AGIL
         $qry = <<<SQL
-            SELECT * FROM  
-            (
+            SELECT L.*,
+                   NVL((
+                       SELECT NVL(SN.ES_SOLICITUD_AGIL, 0)
+                         FROM SN
+                        WHERE SN.CDGEM = 'EMPFIN'
+                          AND SN.CDGNS = L.CDGNS
+                          AND SN.CICLO = L.CICLO
+                   ), 0) AS ES_SOLICITUD_AGIL
+              FROM (
                 SELECT DISTINCT * FROM SOLICITUDES_PENDIENTES SPE
                 WHERE $in SPE.SOLICITUD > TO_DATE('19/10/2023', 'DD/MM/YYYY')
                 AND SPE.CICLO NOT LIKE 'R%'
@@ -851,8 +859,8 @@ sql;
                 AND (ESTATUS_FINAL IS NULL OR ESTATUS_FINAL LIKE 'PENDIENTE%')
                 AND SPR.CICLO NOT LIKE 'R%'
                 AND SPR.CICLO NOT LIKE 'D%'
-            )
-            ORDER BY SOLICITUD ASC
+            ) L
+            ORDER BY ES_SOLICITUD_AGIL DESC, SOLICITUD ASC
         SQL;
 
         $db = new Database();

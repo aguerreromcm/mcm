@@ -9,7 +9,7 @@
             <div class="card card-danger col-md-8">
 
                 <div class="card-body">
-                    <form class="" id="consulta" action="/CallCenter/Pendientes/" method="GET" onsubmit="return Validar()">
+                    <form class="" id="consulta" action="<?= isset($form_action) ? $form_action : '/CallCenter/Pendientes/'; ?>" method="GET" onsubmit="return Validar()">
                         <div class="row">
                             <div class="col-md-4 col-sm-8">
                                 <div class="form-group">

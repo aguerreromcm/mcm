@@ -941,10 +941,17 @@ class CallCenter extends Controller
                     $aval_r = $value['ESTATUS_AV'];
                 }
 
+                $esAgil = isset($value['ES_SOLICITUD_AGIL']) && (string)$value['ES_SOLICITUD_AGIL'] === '1';
+                $agil = $esAgil ? 1 : 0;
+                $distintivoAgil = $esAgil
+                    ? '<div style="margin-top:4px;"><span class="label label-success" style="font-size: 95% !important; border-radius: 50em !important; background: #b8860b"><span class="fa fa-bolt"></span> +Ágil</span></div>'
+                    : '';
+
                 $fila = <<<HTML
-                <tr style="padding: 0px !important; ">
+                <tr style="padding: 0px !important;">
                     <td style="padding: 5px !important; width:65px !important;">
                     <div><span class="label label-success" style="color: #0D0A0A">MCM - {$value['ID_SCALL']}</span></div>
+                    {$distintivoAgil}
                     <hr>
                     <div><label>{$value['CDGNS']}-{$value['CICLO']}</label></div>
                     </td>
@@ -987,6 +994,7 @@ class CallCenter extends Controller
                 HTML;
 
                 $filas[] = [
+                    'agil' => $agil,
                     'fecha' => $orden->getTimestamp(),
                     'fila' => $fila
                 ];
@@ -1085,6 +1093,7 @@ class CallCenter extends Controller
                     HTML;
 
                     $filas[] = [
+                        'agil' => 0,
                         'fecha' => $orden->getTimestamp(),
                         'fila' => $fila
                     ];
@@ -1092,6 +1101,9 @@ class CallCenter extends Controller
             }
 
             usort($filas, function ($a, $b) {
+                if ($a['agil'] !== $b['agil']) {
+                    return $b['agil'] <=> $a['agil'];
+                }
                 return $a['fecha'] <=> $b['fecha'];
             });
 
@@ -1101,6 +1113,7 @@ class CallCenter extends Controller
             View::set('cdgpe', $this->__usuario);
             View::set('sucursal', $opciones_suc);
             View::set('pendientes', 'Mis ');
+            View::set('form_action', '/CallCenter/Pendientes/');
             View::render("callcenter_pendientes_all");
         }
     }
@@ -2946,11 +2959,17 @@ html;
                 }
                 //var_dump($vobo);
 
-
+                $esAgil = isset($value['ES_SOLICITUD_AGIL']) && (string)$value['ES_SOLICITUD_AGIL'] === '1';
+                $distintivoAgil = $esAgil
+                    ? '<div style="margin-top:4px;"><span class="label label-success" style="font-size: 95% !important; border-radius: 50em !important; background: #b8860b"><span class="fa fa-bolt"></span> +Ágil</span></div>'
+                    : '';
 
                 $tabla .= <<<html
                 <tr style="padding: 0px !important;">
-                    <td style="padding: 5px !important;"><label>{$value['CDGNS']}-{$value['CICLO']}</label></td>
+                    <td style="padding: 5px !important;">
+                        <div><label>{$value['CDGNS']}-{$value['CICLO']}</label></div>
+                        {$distintivoAgil}
+                    </td>
                     <td style="padding: 10px !important; text-align: left">
                          <span class="fa fa-building"></span> GERENCIA REGIONAL: ({$value['CODIGO_REGION']}) {$value['REGION']}
                         <br>
@@ -2987,6 +3006,7 @@ html;
             View::set('tabla', $tabla);
             View::set('sucursal', $opciones_suc);
             View::set('pendientes', 'Todos los ');
+            View::set('form_action', '/CallCenter/Global/');
             View::render("callcenter_pendientes_all");
         }
     }
