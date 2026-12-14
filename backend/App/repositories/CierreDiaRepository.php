@@ -213,19 +213,24 @@ class CierreDiaRepository
     }
 
     /**
-     * Resumen de movimientos del día por categoría: pagos (P, X), garantías (G) y ajustes (D, R) de PAGOSDIA,
+     * Resumen de movimientos del día por categoría: pagos (P, X, Q), garantías (G) y ajustes (D, R) de PAGOSDIA,
      * pagos no identificados (PDI) e incidencias de importación (RES_IMPOR, cuenta del cierre).
      * Un movimiento de PAGOSDIA está aplicado cuando tiene ID_IMPORTACION; un no identificado cuando ya se
      * identificó (IP/IG); una incidencia cuando su pago no identificado ya se identificó.
+     *
+     * AFECTA_CIERRE filtra tipos de importación del cierre (P/X/Q/G). D y R son pre cierre
+     * (AFECTA_CIERRE=0 en catálogo) y siempre entran en la tarjeta de ajustes.
      *
      * @param string $fecha Y-m-d
      * @return array [ categoria => ['total', 'monto', 'aplicados', 'montoAplicado'] ]
      */
     public function getResumenPagosDia($fecha)
     {
+        $caseCategoria = "CASE WHEN PGD.TIPO IN ('P', 'X', 'Q') THEN 'pagos' WHEN PGD.TIPO = 'G' THEN 'garantias' WHEN PGD.TIPO IN ('D', 'R') THEN 'ajustes' END";
+
         $qryPagosDia = <<<SQL
             SELECT
-                CASE WHEN PGD.TIPO IN ('P', 'X') THEN 'pagos' WHEN PGD.TIPO = 'G' THEN 'garantias' ELSE 'ajustes' END AS CATEGORIA,
+                {$caseCategoria} AS CATEGORIA,
                 COUNT(*) AS TOTAL,
                 NVL(SUM(PGD.MONTO), 0) AS MONTO,
                 SUM(CASE WHEN PGD.ID_IMPORTACION IS NULL THEN 0 ELSE 1 END) AS APLICADOS,
@@ -238,8 +243,8 @@ class CierreDiaRepository
               AND PGD.MONTO != 0
               AND PGD.FECHA >= TO_DATE(:f1, 'YYYY-MM-DD')
               AND PGD.FECHA < TO_DATE(:f2, 'YYYY-MM-DD') + 1
-              AND CTO.AFECTA_CIERRE = 1
-            GROUP BY CASE WHEN PGD.TIPO IN ('P', 'X') THEN 'pagos' WHEN PGD.TIPO = 'G' THEN 'garantias' ELSE 'ajustes' END
+              AND (PGD.TIPO IN ('D', 'R') OR CTO.AFECTA_CIERRE = 1)
+            GROUP BY {$caseCategoria}
         SQL;
 
         $qryNoIdentificados = <<<SQL
@@ -313,7 +318,7 @@ class CierreDiaRepository
     public function getDetallePagosDia($fecha, $categoria)
     {
         $tiposPorCategoria = [
-            'pagos' => "'P', 'X'",
+            'pagos' => "'P', 'X', 'Q'",
             'garantias' => "'G'",
             'ajustes' => "'D', 'R'",
         ];
@@ -330,12 +335,14 @@ class CierreDiaRepository
                     PGD.MONTO,
                     CASE WHEN PGD.ID_IMPORTACION IS NULL THEN 0 ELSE 1 END AS APLICADO
                 FROM PAGOSDIA PGD
+                    LEFT JOIN CAT_TIPO_OPERACION CTO ON PGD.TIPO = CTO.CODIGO
                 WHERE PGD.CDGEM = 'EMPFIN'
                   AND PGD.ESTATUS = 'A'
                   AND PGD.TIPO IN ({$tiposPorCategoria[$categoria]})
                   AND PGD.MONTO != 0
                   AND PGD.FECHA >= TO_DATE(:f1, 'YYYY-MM-DD')
                   AND PGD.FECHA < TO_DATE(:f2, 'YYYY-MM-DD') + 1
+                  AND (PGD.TIPO IN ('D', 'R') OR CTO.AFECTA_CIERRE = 1)
                 ORDER BY APLICADO, PGD.CDGNS, PGD.SECUENCIA
             SQL;
             $params = ['f1' => $fecha, 'f2' => $fecha];
