@@ -116,3 +116,203 @@ button#export_excel.layout-exportar-excel {
   height: auto;
 }
 
+/* Rail colapsado (nav-sm) en cualquier ancho: sin franja blanca del scrollbar */
+.nav-sm .container.body .col-md-3.left_col {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  border-right: none !important;
+}
+
+.nav-sm .container.body .col-md-3.left_col::-webkit-scrollbar,
+.nav-sm .container.body .col-md-3.left_col *::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/*
+ * Menú responsive (tablets / iPad hasta 1400px: Mini, Air, Pro 11/13).
+ * El tema base (Gentelella) en viewport estrecho oculta el sidebar en nav-md
+ * y el hamburger solo abre el rail de iconos (nav-sm); en tacto no se pueden
+ * usar las opciones. Aquí nav-sm es un drawer con etiquetas y submenús en
+ * acordeón. Escritorio >1400px sin cambio.
+ */
+@media (max-width: 1400px) {
+  .nav-md .container.body .right_col,
+  .nav-md .container.body .top_nav {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .nav-md .container.body .col-md-3.left_col {
+    display: none;
+  }
+
+  .nav-sm .container.body .col-md-3.left_col {
+    display: block;
+    width: 230px;
+    min-height: 100%;
+    padding: 0;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 1040;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    background: #313131;
+    border: none !important;
+    border-right: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+    /* Oculta el scrollbar (era la franja blanca del borde derecho) */
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .nav-sm .container.body .col-md-3.left_col::-webkit-scrollbar,
+  .nav-sm .container.body .col-md-3.left_col *::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+    background: transparent !important;
+  }
+
+  .nav-sm .container.body .col-md-3.left_col,
+  .nav-sm .container.body .col-md-3.left_col .scroll-view,
+  .nav-sm .container.body .col-md-3.left_col .nav_title,
+  .nav-sm .container.body .col-md-3.left_col .menu_section {
+    border-right: none !important;
+    box-shadow: none !important;
+  }
+
+  /* Cubre cualquier hilo/pixel claro en el borde derecho del drawer */
+  .nav-sm .container.body .col-md-3.left_col::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: -2px;
+    bottom: 0;
+    width: 4px;
+    background: inherit;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .nav-sm .container.body .col-md-3.left_col .mCSB_container,
+  .nav-sm .container.body .col-md-3.left_col .mCustomScrollBox {
+    overflow: visible;
+  }
+
+  .nav-sm .navbar.nav_title {
+    width: 230px;
+  }
+
+  .nav-sm .navbar.nav_title a span {
+    display: inline;
+  }
+
+  .nav-sm .main_container .top_nav {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .nav-sm .container.body .right_col {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .nav-sm .profile {
+    display: block;
+  }
+
+  .nav-sm .menu_section {
+    margin-bottom: 35px;
+  }
+
+  .nav-sm .menu_section h3 {
+    display: block;
+  }
+
+  .nav-sm span.fa {
+    display: inline-block;
+    float: right;
+    text-align: center;
+    margin-top: 5px;
+    font-size: 10px;
+  }
+
+  .nav-sm .nav.side-menu li a {
+    text-align: left !important;
+    font-weight: 400;
+    font-size: 13px;
+    line-height: 1.3;
+    padding: 13px 15px 12px;
+  }
+
+  .nav-sm .nav.side-menu li a i {
+    font-size: 13px !important;
+    width: 1.15em !important;
+    text-align: center;
+    margin-bottom: 0;
+    display: inline-block;
+  }
+
+  .nav-sm .nav.side-menu li a i.toggle-up {
+    display: inline-block !important;
+  }
+
+  .nav-sm ul.nav.child_menu {
+    left: 0;
+    position: relative;
+    top: 0;
+    width: 100%;
+    z-index: auto;
+    background: transparent;
+  }
+
+  .nav-sm ul.nav.child_menu li {
+    padding: 0;
+  }
+
+  .nav-sm ul.nav.child_menu li a {
+    text-align: left !important;
+    padding-left: 36px;
+  }
+
+  .nav-sm ul.nav.child_menu ul,
+  .nav-sm .nav.side-menu li.active-sm ul ul {
+    position: static;
+    width: 100%;
+    background: none;
+  }
+
+  /* Logo completo en el drawer (el JS del tema intercambia icono/logo) */
+  .nav-sm .left_col .nav_title .site_title #img_home {
+    display: block !important;
+    width: 210px;
+    max-width: 92%;
+  }
+
+  .nav-sm .left_col .nav_title .site_title #ico_home {
+    display: none !important;
+  }
+
+  /* Velo clicable: tocar fuera del menú cierra el drawer */
+  .nav-sm .container.body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.35);
+    z-index: 1035;
+    pointer-events: auto;
+  }
+
+  /* Menú abierto: ocultar las tres líneas (se cierra tocando fuera) */
+  .nav-sm .nav_menu .nav.toggle,
+  .nav-sm #menu_toggle {
+    display: none !important;
+  }
+}
+

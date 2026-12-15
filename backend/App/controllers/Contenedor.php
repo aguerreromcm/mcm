@@ -43,6 +43,7 @@ class Contenedor extends Controller
                 <meta http-equiv="Pragma" content="no-cache">
                 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
                 <meta charset="utf-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1">
                 
                 <link rel="shortcut icon" href="/img/logo_ico.png">
                 <link rel="stylesheet" type="text/css" href="/css/nprogress.css">
@@ -120,6 +121,37 @@ class Contenedor extends Controller
                 <script src="/js/bootstrap/bootstrap-switch.js"></script>
                 <script src="/js/nprogress.js"></script>
                 <script src="/js/custom.min.js"></script>
+                <script>
+                /* Tablet/iPad: menú drawer — no cerrar al usar opciones; sí al tocar fuera */
+                $(function () {
+                    var cerrandoMenu = false;
+
+                    function esTabletMenu() {
+                        return window.innerWidth <= 1400;
+                    }
+
+                    function cerrarMenuTablet() {
+                        if (!$("body").hasClass("nav-sm") || cerrandoMenu) return;
+                        cerrandoMenu = true;
+                        $("#menu_toggle").trigger("click");
+                        cerrandoMenu = false;
+                    }
+
+                    /* Evita que clics/toques dentro del menú burbujeen y lo cierren */
+                    $(".left_col").on("click", function (e) {
+                        if (!esTabletMenu()) return;
+                        e.stopPropagation();
+                    });
+
+                    $(document).on("click", function (e) {
+                        if (!esTabletMenu() || cerrandoMenu) return;
+                        if (!$("body").hasClass("nav-sm")) return;
+                        if ($(e.target).closest("#menu_toggle").length) return;
+                        if ($(e.target).closest(".left_col").length) return;
+                        cerrarMenuTablet();
+                    });
+                });
+                </script>
                 <script src="/js/validate/jquery.validate.js"></script>
                 <script src="/js/login.js"></script>
                 <script src="/js/tabla/jquery.dataTables.min.js"></script>
